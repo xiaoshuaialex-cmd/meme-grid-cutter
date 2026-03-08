@@ -44,7 +44,6 @@ function App() {
     window.history.replaceState({}, '', nextUrl);
   }, [theme]);
 
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (seededDemoRef.current || params.get('demo') !== '1') {
@@ -363,8 +362,8 @@ function App() {
     if (!currentAsset) {
       return;
     }
-    const currentIndex = assets.findIndex((asset) => asset.id === currentAsset.id);
-    const nextIndex = Math.min(assets.length - 1, Math.max(0, currentIndex + direction));
+    const currentIndexValue = assets.findIndex((asset) => asset.id === currentAsset.id);
+    const nextIndex = Math.min(assets.length - 1, Math.max(0, currentIndexValue + direction));
     setCurrentAssetId(assets[nextIndex]?.id ?? currentAsset.id);
   };
 
@@ -435,23 +434,30 @@ function App() {
         </section>
       ) : null}
 
-      {currentAsset ? (
-        <section className="workspace-stack">
-          <section className="workspace-layout">
-            <QueueSidebar assets={assets} currentAssetId={currentAsset.id} onSelect={setCurrentAssetId} />
+      <section className="workspace-stack">
+        <section className="workspace-layout">
+          <QueueSidebar
+            assets={assets}
+            currentAssetId={currentAsset?.id ?? null}
+            busyMessage={busyMessage}
+            onSelect={setCurrentAssetId}
+            onFilesSelected={handleFilesSelected}
+            onLoadDemo={handleLoadDemo}
+          />
 
-            <div className="preview-main">
-              <div className="canvas-head">
-                <div>
-                  <h2>图片预览</h2>
-                  <p>{currentAsset.fileName}，上传后会直接显示照片和网格编辑。</p>
-                </div>
-                <div className="inline-actions">
-                  <button type="button" className="pill" onClick={() => navigateAsset(-1)} disabled={currentIndex <= 0}>上一张</button>
-                  <button type="button" className="pill" onClick={() => navigateAsset(1)} disabled={currentIndex >= assets.length - 1}>下一张</button>
-                </div>
+          <div className="preview-main">
+            <div className="canvas-head">
+              <div>
+                <h2>图片预览</h2>
+                <p>{currentAsset ? `${currentAsset.fileName}，上传后会直接显示照片和网格编辑。` : '点击上传后，照片和网格编辑会直接显示在这里。'}</p>
               </div>
+              <div className="inline-actions">
+                <button type="button" className="pill" onClick={() => navigateAsset(-1)} disabled={!currentAsset || currentIndex <= 0}>上一张</button>
+                <button type="button" className="pill" onClick={() => navigateAsset(1)} disabled={!currentAsset || currentIndex >= assets.length - 1}>下一张</button>
+              </div>
+            </div>
 
+            {currentAsset ? (
               <EditorCanvas
                 asset={currentAsset}
                 rows={preset.rows}
@@ -460,78 +466,95 @@ function App() {
                 onGridChange={setGridForCurrent}
                 onSelectCell={setSelectedCell}
               />
-            </div>
-
-            <aside className="side-column">
-              <section className="tool-card preset-panel">
-                <div className="tool-head compact">
-                  <div>
-                    <h3>图片预设</h3>
-                    <p>这里只保留行、列、导出格式和画质设置。</p>
-                  </div>
+            ) : (
+              <label className="tool-card preview-empty">
+                <input
+                  className="file-input"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(event) => handleFilesSelected(event.target.files)}
+                />
+                <div>
+                  <strong>点击图片上传</strong>
+                  <p>打开网页后直接进入编辑工作台。上传图片后，这里会立即出现照片和网格编辑。</p>
                 </div>
+                <span className="status-chip">{busyMessage ?? '支持单图或批量导入'}</span>
+              </label>
+            )}
+          </div>
 
-                <div className="preset-grid compact-grid">
-                  <label>
-                    <span>行</span>
-                    <input type="number" min={1} max={12} value={preset.rows} onChange={(event) => handlePresetChange({ rows: normalizeGridCount(Number(event.target.value)) })} />
-                  </label>
-                  <label>
-                    <span>列</span>
-                    <input type="number" min={1} max={12} value={preset.cols} onChange={(event) => handlePresetChange({ cols: normalizeGridCount(Number(event.target.value)) })} />
-                  </label>
-                  <label>
-                    <span>导出格式</span>
-                    <select value={preset.format} onChange={(event) => handlePresetChange({ format: event.target.value as BatchPreset['format'] })}>
-                      <option value="png">PNG</option>
-                      <option value="jpg">JPG</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span>画质</span>
-                    <select value={String(preset.jpgQuality)} onChange={(event) => handlePresetChange({ jpgQuality: Number(event.target.value) })}>
-                      {JPG_QUALITY_PRESETS.map((item) => (
-                        <option key={item.value} value={item.value}>{item.label}</option>
-                      ))}
-                    </select>
-                  </label>
+          <aside className="side-column">
+            <section className="tool-card preset-panel">
+              <div className="tool-head compact">
+                <div>
+                  <h3>图片预设</h3>
+                  <p>这里只保留行、列、导出格式和画质设置。</p>
                 </div>
+              </div>
 
-                <div className="status-chip">{`${preset.rows} x ${preset.cols} / ${preset.format.toUpperCase()} / ${qualityLabel}`}</div>
-              </section>
+              <div className="preset-grid compact-grid">
+                <label>
+                  <span>行</span>
+                  <input type="number" min={1} max={12} value={preset.rows} onChange={(event) => handlePresetChange({ rows: normalizeGridCount(Number(event.target.value)) })} />
+                </label>
+                <label>
+                  <span>列</span>
+                  <input type="number" min={1} max={12} value={preset.cols} onChange={(event) => handlePresetChange({ cols: normalizeGridCount(Number(event.target.value)) })} />
+                </label>
+                <label>
+                  <span>导出格式</span>
+                  <select value={preset.format} onChange={(event) => handlePresetChange({ format: event.target.value as BatchPreset['format'] })}>
+                    <option value="png">PNG</option>
+                    <option value="jpg">JPG</option>
+                  </select>
+                </label>
+                <label>
+                  <span>画质</span>
+                  <select value={String(preset.jpgQuality)} onChange={(event) => handlePresetChange({ jpgQuality: Number(event.target.value) })}>
+                    {JPG_QUALITY_PRESETS.map((item) => (
+                      <option key={item.value} value={item.value}>{item.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-              <section className="tool-card action-panel">
-                <div className="tool-head compact">
-                  <div>
-                    <h3>快捷操作</h3>
-                    <p>边缘识别、背景抠图和消除文字都放在这里，和图片预设区分开。</p>
-                  </div>
+              <div className="status-chip">{`${preset.rows} x ${preset.cols} / ${preset.format.toUpperCase()} / ${qualityLabel}`}</div>
+            </section>
+
+            <section className="tool-card action-panel">
+              <div className="tool-head compact">
+                <div>
+                  <h3>快捷操作</h3>
+                  <p>边缘识别、背景抠图和消除文字都放在这里，和图片预设区分开。</p>
                 </div>
+              </div>
 
-                <div className="toolbar-actions action-cluster vertical-actions">
-                  <button type="button" className="pill" onClick={handleAutoCropCurrent}>自动识别边缘</button>
-                  <button type="button" className="pill" onClick={handleRemoveBackgroundCurrent} disabled={!currentAsset.aiSupported}>背景抠图</button>
-                  <button type="button" className={showTextCleanup ? 'pill active' : 'pill'} onClick={() => setShowTextCleanup((previous) => !previous)}>
-                    消除文字
-                  </button>
-                  <button type="button" className="pill" onClick={handleRestoreOriginalCurrent}>恢复原图</button>
-                  <button type="button" className="pill" onClick={handleApplyGridToBatch} disabled={assets.length < 2}>同步当前网格到全部</button>
-                </div>
-              </section>
-            </aside>
-          </section>
+              <div className="toolbar-actions action-cluster vertical-actions">
+                <button type="button" className="pill" onClick={handleAutoCropCurrent} disabled={!currentAsset}>自动识别边缘</button>
+                <button type="button" className="pill" onClick={handleRemoveBackgroundCurrent} disabled={!currentAsset || !currentAsset.aiSupported}>背景抠图</button>
+                <button type="button" className={showTextCleanup ? 'pill active' : 'pill'} onClick={() => setShowTextCleanup((previous) => !previous)} disabled={!currentAsset}>
+                  消除文字
+                </button>
+                <button type="button" className="pill" onClick={handleRestoreOriginalCurrent} disabled={!currentAsset}>恢复原图</button>
+                <button type="button" className="pill" onClick={handleApplyGridToBatch} disabled={!currentAsset || assets.length < 2}>同步当前网格到全部</button>
+              </div>
+            </section>
+          </aside>
+        </section>
 
-          {showTextCleanup ? (
-            <MaskEditor
-              asset={currentAsset}
-              onBrushChange={handleMaskBrushChange}
-              onAddStroke={handleMaskAddStroke}
-              onUndo={handleMaskUndo}
-              onRedo={handleMaskRedo}
-              onClear={handleMaskClear}
-            />
-          ) : null}
+        {currentAsset && showTextCleanup ? (
+          <MaskEditor
+            asset={currentAsset}
+            onBrushChange={handleMaskBrushChange}
+            onAddStroke={handleMaskAddStroke}
+            onUndo={handleMaskUndo}
+            onRedo={handleMaskRedo}
+            onClear={handleMaskClear}
+          />
+        ) : null}
 
+        {currentAsset ? (
           <SlicePreviewGrid
             asset={currentAsset}
             preset={preset}
@@ -540,24 +563,19 @@ function App() {
             onDownloadCurrent={() => handleExport('current')}
             onDownloadAll={() => handleExport('all')}
           />
+        ) : null}
 
-          {currentAsset.errors.length > 0 ? (
-            <section className="tool-card danger-card">
-              <h3>错误信息</h3>
-              <ul className="error-list">
-                {currentAsset.errors.map((item, index) => (
-                  <li key={`${item}-${index}`}>{item}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </section>
-      ) : (
-        <section className="tool-card empty-card">
-          <h3>还没有图片预览</h3>
-          <p>点击上方“点击图片上传”，支持单图或批量导入。上传后，图片预览框会直接出现照片和网格编辑。</p>
-        </section>
-      )}
+        {currentAsset && currentAsset.errors.length > 0 ? (
+          <section className="tool-card danger-card">
+            <h3>错误信息</h3>
+            <ul className="error-list">
+              {currentAsset.errors.map((item, index) => (
+                <li key={`${item}-${index}`}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </section>
     </main>
   );
 }
