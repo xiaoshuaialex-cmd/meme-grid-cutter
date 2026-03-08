@@ -27,3 +27,19 @@
 - `vercel.json`
 - Vite 生产构建配置
 - 前端静态资源输出目录 `dist`
+## GitHub Pages 方案
+
+当前仓库已经加入自动发布工作流：
+
+- `.github/workflows/deploy-pages.yml`
+
+你只需要在 GitHub 仓库里做一次设置：
+
+1. 打开仓库 `Settings -> Pages`
+2. 在 `Source` 里选择 `GitHub Actions`
+3. 回到仓库的 `Actions` 页面，等待 `Deploy GitHub Pages` 跑完
+
+完成后，你的固定访问链接会是：
+
+- `https://xiaoshuaialex-cmd.github.io/meme-grid-cutter/`
+
