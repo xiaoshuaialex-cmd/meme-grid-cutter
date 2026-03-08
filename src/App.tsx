@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorCanvas } from './components/EditorCanvas';
 import { MaskEditor } from './components/MaskEditor';
 import { QueueSidebar } from './components/QueueSidebar';
@@ -7,7 +7,7 @@ import { UploadStep } from './components/UploadStep';
 import { DEFAULT_MASK_STATE, DEFAULT_PRESET, JPG_QUALITY_PRESETS, MAX_HISTORY_STEPS } from './constants';
 import { getDefaultBackgroundRemovalProvider } from './lib/ai';
 import { buildZipPath, canvasToBlob, exportAssetsToZip, getExportSize, getJpgMime, renderCellCanvas, triggerDownload } from './lib/export';
-import { createCellKey, createDefaultCellTransforms, createGridSpecFromRect, copyGridToSize, getCellRects } from './lib/grid';
+import { createCellKey, createDefaultCellTransforms, createGridSpecFromRect, copyGridToSize, getCellRects, syncCellTransforms } from './lib/grid';
 import { createCanvasFromImage, detectEdgeCropFromSource, detectOpaqueBoundsFromCanvas, loadImageFromFile, renderMaskedCanvas, slugifyFileName } from './lib/image';
 import { BatchPreset, GridSpec, MaskStroke, SourceAsset, ThemeMode } from './types';
 
@@ -44,38 +44,6 @@ function App() {
     window.history.replaceState({}, '', nextUrl);
   }, [theme]);
 
-  useEffect(() => {
-    if (assets.length === 0) {
-      return;
-    }
-
-    setAssets((previous) =>
-      previous.map((asset) => {
-        const nextGrid: GridSpec = {
-          ...asset.grid,
-          rowGuides:
-            asset.grid.rowGuides.length === preset.rows - 1
-              ? asset.grid.rowGuides
-              : createGridSpecFromRect(asset.grid.cropRect, preset.rows, preset.cols, asset.grid.autoDerivedFrom).rowGuides,
-          colGuides:
-            asset.grid.colGuides.length === preset.cols - 1
-              ? asset.grid.colGuides
-              : createGridSpecFromRect(asset.grid.cropRect, preset.rows, preset.cols, asset.grid.autoDerivedFrom).colGuides,
-        };
-
-        if (asset.grid.rowGuides.length === preset.rows - 1 && asset.grid.colGuides.length === preset.cols - 1) {
-          return asset;
-        }
-
-        return {
-          ...asset,
-          grid: nextGrid,
-          cellTransforms: createDefaultCellTransforms(preset.rows, preset.cols),
-          selectedCellKey: createCellKey(0, 0),
-        };
-      }),
-    );
-  }, [assets.length, preset.cols, preset.rows]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -91,7 +59,31 @@ function App() {
   }, []);
 
   const handlePresetChange = (patch: Partial<BatchPreset>) => {
-    setPreset((previous) => ({ ...previous, ...patch }));
+    const nextRows = normalizeGridCount(patch.rows ?? preset.rows);
+    const nextCols = normalizeGridCount(patch.cols ?? preset.cols);
+    const nextPreset = { ...preset, ...patch, rows: nextRows, cols: nextCols };
+    const gridSizeChanged = nextRows !== preset.rows || nextCols !== preset.cols;
+
+    setPreset(nextPreset);
+
+    if (!gridSizeChanged) {
+      return;
+    }
+
+    setAssets((previous) =>
+      previous.map((asset) => {
+        const nextGrid = createGridSpecFromRect(asset.grid.cropRect, nextRows, nextCols, asset.grid.autoDerivedFrom);
+        const nextCellTransforms = syncCellTransforms(asset.cellTransforms, nextRows, nextCols);
+        const nextSelectedCellKey = nextCellTransforms[asset.selectedCellKey] ? asset.selectedCellKey : createCellKey(0, 0);
+
+        return {
+          ...asset,
+          grid: nextGrid,
+          cellTransforms: nextCellTransforms,
+          selectedCellKey: nextSelectedCellKey,
+        };
+      }),
+    );
   };
 
   const ingestFiles = async (files: File[], replaceExisting = false) => {
@@ -482,11 +474,11 @@ function App() {
                 <div className="preset-grid compact-grid">
                   <label>
                     <span>行</span>
-                    <input type="number" min={1} max={12} value={preset.rows} onChange={(event) => handlePresetChange({ rows: Number(event.target.value) || 1 })} />
+                    <input type="number" min={1} max={12} value={preset.rows} onChange={(event) => handlePresetChange({ rows: normalizeGridCount(Number(event.target.value)) })} />
                   </label>
                   <label>
                     <span>列</span>
-                    <input type="number" min={1} max={12} value={preset.cols} onChange={(event) => handlePresetChange({ cols: Number(event.target.value) || 1 })} />
+                    <input type="number" min={1} max={12} value={preset.cols} onChange={(event) => handlePresetChange({ cols: normalizeGridCount(Number(event.target.value)) })} />
                   </label>
                   <label>
                     <span>导出格式</span>
@@ -687,5 +679,12 @@ function cloneStrokeList(strokes: MaskStroke[]): MaskStroke[] {
   return strokes.map((stroke) => cloneStroke(stroke));
 }
 
-export default App;
+function normalizeGridCount(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 1;
+  }
 
+  return Math.min(12, Math.max(1, Math.round(value)));
+}
+
+export default App;

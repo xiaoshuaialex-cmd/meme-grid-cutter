@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultGridSpec, createGridSpecFromRect, copyGridToSize, createEvenGuides, getCellRects } from '../src/lib/grid';
+import { createCellKey, createDefaultGridSpec, createGridSpecFromRect, copyGridToSize, createEvenGuides, getCellRects, syncCellTransforms } from '../src/lib/grid';
 
 describe('grid helpers', () => {
   it('creates evenly spaced guides', () => {
@@ -21,5 +21,21 @@ describe('grid helpers', () => {
     expect(next.cropRect).toEqual({ x: 200, y: 100, width: 1600, height: 800 });
     expect(next.rowGuides).toEqual(grid.rowGuides);
     expect(next.colGuides).toEqual(grid.colGuides);
+  });
+
+  it('fills in missing cell transforms when the grid grows', () => {
+    const existing = {
+      [createCellKey(0, 0)]: { scale: 1.4, offsetX: 18, offsetY: -6, lastEditedAt: 123 },
+    };
+
+    const next = syncCellTransforms(existing, 2, 2);
+
+    expect(next[createCellKey(0, 0)]).toEqual(existing[createCellKey(0, 0)]);
+    expect(next[createCellKey(1, 1)]).toEqual({
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      lastEditedAt: expect.any(Number),
+    });
   });
 });

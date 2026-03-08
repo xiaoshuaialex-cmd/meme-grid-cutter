@@ -71,6 +71,22 @@ export function createDefaultCellTransforms(rows: number, cols: number): Record<
   return transforms;
 }
 
+export function syncCellTransforms(
+  existing: Record<string, CellTransform>,
+  rows: number,
+  cols: number,
+): Record<string, CellTransform> {
+  const nextTransforms = createDefaultCellTransforms(rows, cols);
+
+  Object.keys(nextTransforms).forEach((key) => {
+    if (existing[key]) {
+      nextTransforms[key] = { ...existing[key] };
+    }
+  });
+
+  return nextTransforms;
+}
+
 export interface GridCell {
   key: string;
   row: number;

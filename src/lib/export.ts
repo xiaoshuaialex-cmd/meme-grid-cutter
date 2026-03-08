@@ -1,4 +1,4 @@
-﻿import JSZip from 'jszip';
+import JSZip from 'jszip';
 import { BatchPreset, CellTransform, OutputFormat, Rect, SourceAsset } from '../types';
 import { getCellRects } from './grid';
 
@@ -71,11 +71,12 @@ export function triggerDownload(blob: Blob, fileName: string): void {
 export function renderCellCanvas(
   sourceCanvas: HTMLCanvasElement,
   sourceRect: Rect,
-  transform: CellTransform,
+  transform: CellTransform | undefined,
   size: number,
   canvasMode: BatchPreset['canvasMode'],
   format: OutputFormat,
 ): HTMLCanvasElement {
+  const safeTransform = transform ?? defaultTransform();
   const dimensions = computeOutputDimensions(sourceRect, size, canvasMode);
   const canvas = document.createElement('canvas');
   canvas.width = dimensions.width;
@@ -85,10 +86,10 @@ export function renderCellCanvas(
     throw new Error('无法创建导出画布');
   }
 
-  const sampleWidth = sourceRect.width / transform.scale;
-  const sampleHeight = sourceRect.height / transform.scale;
-  let sampleX = sourceRect.x + (sourceRect.width - sampleWidth) / 2 - transform.offsetX;
-  let sampleY = sourceRect.y + (sourceRect.height - sampleHeight) / 2 - transform.offsetY;
+  const sampleWidth = sourceRect.width / safeTransform.scale;
+  const sampleHeight = sourceRect.height / safeTransform.scale;
+  let sampleX = sourceRect.x + (sourceRect.width - sampleWidth) / 2 - safeTransform.offsetX;
+  let sampleY = sourceRect.y + (sourceRect.height - sampleHeight) / 2 - safeTransform.offsetY;
 
   sampleX = clamp(sampleX, 0, Math.max(0, sourceCanvas.width - sampleWidth));
   sampleY = clamp(sampleY, 0, Math.max(0, sourceCanvas.height - sampleHeight));
